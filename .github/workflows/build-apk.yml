@@ -1,0 +1,101 @@
+name: NEONCITY Android APK
+
+on:
+  push:
+    paths:
+      - "source/neoncity-v4.zip"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify source ZIP
+        run: |
+          test -f source/neoncity-v4.zip || {
+            echo "::error::Missing source/neoncity-v4.zip. Upload the NEONCITY source archive to the source folder."
+            exit 1
+          }
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p extracted
+          unzip -q source/neoncity-v4.zip -d extracted
+          if [ -f extracted/package.json ]; then
+            cp -a extracted/. .
+          else
+            ROOT=$(find extracted -mindepth 2 -maxdepth 3 -name package.json -print -quit | xargs -r dirname)
+            if [ -z "$ROOT" ]; then
+              echo "::error::Could not find package.json inside the ZIP."
+              exit 1
+            fi
+            cp -a "$ROOT"/. .
+          fi
+          test -f package.json || {
+            echo "::error::package.json was not extracted."
+            exit 1
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Add Capacitor Android support
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          cat > capacitor.config.ts <<'EOF'
+          import type { CapacitorConfig } from '@capacitor/cli';
+          const config: CapacitorConfig = {
+            appId: 'com.zennbu.neoncity',
+            appName: 'NEONCITY',
+            webDir: 'dist'
+          };
+          export default config;
+          EOF
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEONCITY-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
