@@ -3,6 +3,7 @@ name: NEONCITY Android APK
 on:
   push:
     paths:
+      - "neoncity-v4.zip"
       - "source/neoncity-v4.zip"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -19,21 +20,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify source ZIP
+      - name: Locate source ZIP
+        id: source
         run: |
-          test -f source/neoncity-v4.zip || {
-            echo "::error::Missing source/neoncity-v4.zip. Upload the NEONCITY source archive to the source folder."
+          if [ -f neoncity-v4.zip ]; then
+            echo "zip=neoncity-v4.zip" >> "$GITHUB_OUTPUT"
+          elif [ -f source/neoncity-v4.zip ]; then
+            echo "zip=source/neoncity-v4.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not find neoncity-v4.zip in repository root or source/."
             exit 1
-          }
+          fi
 
       - name: Extract project ZIP
         run: |
           mkdir -p extracted
-          unzip -q source/neoncity-v4.zip -d extracted
+          unzip -q "${{ steps.source.outputs.zip }}" -d extracted
           if [ -f extracted/package.json ]; then
             cp -a extracted/. .
           else
-            ROOT=$(find extracted -mindepth 2 -maxdepth 3 -name package.json -print -quit | xargs -r dirname)
+            ROOT=$(find extracted -mindepth 2 -maxdepth 5 -name package.json -print -quit | xargs -r dirname)
             if [ -z "$ROOT" ]; then
               echo "::error::Could not find package.json inside the ZIP."
               exit 1
@@ -49,7 +55,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
