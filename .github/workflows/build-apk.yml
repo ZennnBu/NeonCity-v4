@@ -3,6 +3,8 @@ name: NEONCITY Android APK
 on:
   push:
     paths:
+      - "neoncity-v8.zip"
+      - "source/neoncity-v8.zip"
       - "neoncity-v4.zip"
       - "source/neoncity-v4.zip"
       - ".github/workflows/build-apk.yml"
@@ -23,12 +25,16 @@ jobs:
       - name: Locate source ZIP
         id: source
         run: |
-          if [ -f neoncity-v4.zip ]; then
+          if [ -f neoncity-v8.zip ]; then
+            echo "zip=neoncity-v8.zip" >> "$GITHUB_OUTPUT"
+          elif [ -f source/neoncity-v8.zip ]; then
+            echo "zip=source/neoncity-v8.zip" >> "$GITHUB_OUTPUT"
+          elif [ -f neoncity-v4.zip ]; then
             echo "zip=neoncity-v4.zip" >> "$GITHUB_OUTPUT"
           elif [ -f source/neoncity-v4.zip ]; then
             echo "zip=source/neoncity-v4.zip" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::Could not find neoncity-v4.zip in repository root or source/."
+            echo "::error::Could not find neoncity-v8.zip or neoncity-v4.zip in repository root or source/."
             exit 1
           fi
 
